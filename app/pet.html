@@ -43,6 +43,30 @@
   .passed-fields { display: none; margin-top: 10px; }
   .passed-fields.show { display: flex; gap: 10px; flex-wrap: wrap; }
   .passed-fields .fld { flex: 1 1 160px; margin: 0; }
+  /* 🌈 การ์ดรำลึก (บนสุดของแท็บสรุป เมื่อกลับดาว) */
+  .memorial {
+    text-align: center; border-radius: 18px; padding: 22px 18px 18px; border: 1px solid #e2d6f3;
+    background: var(--rainbow-svg) no-repeat center top 6px / min(440px, 100%) auto, var(--heaven-bg);
+    box-shadow: var(--sh-card);
+  }
+  .memorial .angel { margin: 18px auto 10px; }
+  .memorial .angel .avatar { width: 96px; height: 96px; }
+  .memorial .angel .emoji { width: 96px; height: 96px; font-size: 48px; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; background: rgba(255,255,255,0.85); line-height: 1; }
+  .memorial .m-name { font-family: var(--cute); font-size: 22px; font-weight: 700; color: var(--blue); }
+  .memorial .m-dates { font-size: 14px; color: var(--text-dim); margin-top: 4px; }
+  .memorial .m-stats { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .memorial .m-stat { background: rgba(255,255,255,0.8); border: 1px solid #e2d6f3; border-radius: 14px; padding: 8px 14px; min-width: 120px; }
+  .memorial .m-stat b { display: block; font-family: var(--cute); font-size: 17px; color: #8a6fbf; }
+  .memorial .m-stat span { font-size: 12px; color: var(--text-dim); }
+  /* กล่องเตือน (ค่าอันตราย/ติดตาม/ไฟเตือน) ยุบไว้ — กดเปิดดูได้ */
+  details.mem-fold { border: 1px dashed var(--border); border-radius: 14px; background: var(--surface); }
+  details.mem-fold > summary { cursor: pointer; padding: 12px 16px; font-size: 14px; color: var(--text-dim); list-style: none; }
+  details.mem-fold > summary::-webkit-details-marker { display: none; }
+  details.mem-fold > summary::before { content: '▸ '; }
+  details.mem-fold[open] > summary::before { content: '▾ '; }
+  details.mem-fold[open] > summary { border-bottom: 1px dashed var(--border); }
+  details.mem-fold > .fold-body { padding: 10px; }
   /* มือถือ: ปุ่มในหัวเหลือไอคอน (ซ่อนข้อความ) กันหัวแน่น + ชื่อเล็กลงนิด */
   @media (max-width: 560px) {
     .tc-header .lbl { display: none; }
@@ -2313,11 +2337,25 @@ function renderSummary(root) {
   wrap.className = 'stack';
 
   const sections = getSections(d);
+  // 🌈 กลับดาว: การ์ดรำลึกบนสุด + ยุบกล่องเชิงเตือน (ไม่มีอะไรต้องทำต่อแล้ว แต่ข้อมูลยังเปิดดูได้ครบ)
+  const passed = TC.isPassed(d.card);
+  if (passed) wrap.appendChild(memorialCard(d));
+  const isAlertish = (key) => key === 'danger' || key === 'watch' || (sections[key] && sections[key].type === 'alert');
+
   summaryOrder(d).forEach((key) => {
     if (hidden.includes(key) || !sections[key]) return;
     const el = sections[key].build(d);
     // ดูอย่างเดียว: ซ่อนกล่องที่ว่างเปล่า · แก้ได้: โชว์เพื่อกดเพิ่ม (ยกเว้น section ที่โปรไฟล์ไม่มีเลย)
-    if (el) wrap.appendChild(el);
+    if (!el) return;
+    if (passed && isAlertish(key)) {
+      const fold = document.createElement('details');
+      fold.className = 'mem-fold';
+      fold.innerHTML = `<summary>${sections[key].label} <span style="font-size:12px">· ย่อไว้ กดเพื่อดู</span></summary><div class="fold-body"></div>`;
+      fold.querySelector('.fold-body').appendChild(el);
+      wrap.appendChild(fold);
+    } else {
+      wrap.appendChild(el);
+    }
   });
 
   if (!wrap.children.length) wrap.innerHTML = '<div class="empty">ยังไม่มีข้อมูลสรุปสำหรับน้องตัวนี้</div>';
@@ -2326,6 +2364,32 @@ function renderSummary(root) {
   if (ROLE.canEdit) {
     document.getElementById('tgSummaryCfg').onclick = () => toggleSummaryCfg(d);
   }
+}
+
+/** การ์ดรำลึก: รูปติดปีก · วันเกิด → วันกลับดาว · อายุ · อยู่กับเรากี่วัน */
+function memorialCard(d) {
+  const card = d.card || {}, prof = d.profile || {};
+  const birth = card.birthDate || prof.birthDate;
+  const photo = card.photo || prof.photo;
+  const age = TC.petAgeText(card, prof);
+  let days = null;
+  if (birth) {
+    const [b, t] = [birth, card.passedDate].map((s) => { const [y, m, dd] = s.split('-').map(Number); return Date.UTC(y, m - 1, dd); });
+    days = Math.round((t - b) / 86400000);
+  }
+  const el = document.createElement('div');
+  el.className = 'memorial';
+  el.innerHTML = `
+    <span class="angel-host">${photo ? '<img class="avatar" alt="">' : `<span class="emoji">${TC.esc(card.emoji || prof.emoji || '🐾')}</span>`}</span>
+    <div class="m-name">${TC.esc(PET.name)}</div>
+    <div class="m-dates">${birth ? `🎂 ${TC.thDate(birth)} &nbsp;→&nbsp; ` : ''}🌈 ${TC.thDate(card.passedDate)}${card.passedTime ? ' · ' + TC.esc(card.passedTime) + ' น.' : ''}</div>
+    ${(age || days != null) ? `<div class="m-stats">
+      ${age ? `<div class="m-stat"><b>${age}</b><span>อายุ</span></div>` : ''}
+      ${days != null ? `<div class="m-stat"><b>${days.toLocaleString('th-TH')} วัน</b><span>รวมทั้งชีวิต</span></div>` : ''}
+    </div>` : ''}`;
+  if (photo) TC.fillImg(el.querySelector('img'), photo);
+  TC.setAngel(el.querySelector('.angel-host'), true);
+  return el;
 }
 
 let SUMMARY_CFG_OPEN = false;
