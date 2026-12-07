@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="favicon-180.png">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#fdf4eb">
-<link rel="stylesheet" href="theme.css?v=43">
+<link rel="stylesheet" href="theme.css?v=44">
 <style>
   .crumbs { font-size: 12.5px; color: var(--text-dim); font-family: 'Sarabun', sans-serif; margin-bottom: 1px; display: flex; align-items: center; flex-wrap: wrap; }
   .crumbs a { color: var(--sky); }
@@ -52,6 +52,11 @@
   .tl-photos { display: flex; flex-wrap: wrap; margin-top: 7px; }
   .tl-thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); cursor: pointer; margin: 0 6px 6px 0; }
   .print-head { display: none; }
+  /* 🌈 กลับดาว — กล่องภาพรวมมีรูปติดปีก + พื้นสะพานสายรุ้ง */
+  .ov-row { display: flex; align-items: center; gap: 14px; }
+  .ov-row .angel { margin: 6px 16px 0; }
+  .ov-row .avatar { width: 58px; height: 58px; }
+  .ov .passed-line { margin-top: 4px; }
 
   @media print {
     .tc-header, .tl-controls, .tl-filter, .tl-subfilter, footer { display: none !important; }
@@ -60,6 +65,7 @@
     .print-head .p-sub { font-size: 12px; color: #333; }
     body { background: #fff; }
     .ov, .tl-row { box-shadow: none; break-inside: avoid; }
+    .ov.rainbow-wide { background: #fff !important; }   /* พิมพ์ส่งหมอ = พื้นขาว */
     .tl-day { break-inside: auto; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
@@ -84,7 +90,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="lib.js?v=43"></script>
+<script src="lib.js?v=44"></script>
 <script>
 const SYM_LABELS = { diarrhea: 'ท้องเสีย', general: 'อาการทั่วไป', nosebleed: 'เลือดกำเดา', vomiting: '🤢 อาเจียน' };
 const SYM_COLORS = { diarrhea: '#d98a3d', general: '#5b8def', nosebleed: '#e85555', vomiting: '#b06be8' };
@@ -216,8 +222,10 @@ function render() {
   const prof = d.profile || {}, card = d.card || {};
   const bits = [];
   if (card.breed || prof.breed) bits.push(card.breed || prof.breed);
-  const age = TC.ageText(card.birthDate || prof.birthDate);
+  const age = TC.petAgeText(card, prof);   // กลับดาวแล้ว = นับถึงวันกลับดาว
   if (age) bits.push(`อายุ ${age}`);
+  const passed = TC.isPassed(card);
+  const photo = card.photo || prof.photo;
   const rangeText = `${TC.thDate(from)} – ${TC.thDate(toEff)}`;
 
   // จัดกลุ่มตามวัน (ให้ index กับทุก event เพื่อผูกกล่องรูป)
@@ -232,7 +240,7 @@ function render() {
   c.innerHTML = `
     <div class="print-head">
       <h2>รายงานสุขภาพ — ${TC.esc(PET.name)}</h2>
-      <div class="p-sub">${TC.esc(bits.join(' · '))} · ช่วง ${rangeText} · ออกเมื่อ ${TC.thDate(to)}</div>
+      <div class="p-sub">${TC.esc(bits.join(' · '))}${passed ? ' · ' + TC.esc(TC.passedText(card)) : ''} · ช่วง ${rangeText} · ออกเมื่อ ${TC.thDate(to)}</div>
     </div>
 
     <div class="tl-controls">
@@ -251,12 +259,16 @@ function render() {
       <button class="btn tl-pdf" id="btnPdf">📄 บันทึก PDF</button>
     </div>
 
-    <div class="ov">
+    <div class="ov${passed ? ' rainbow-wide' : ''}"><div class="ov-row">
+      ${passed && photo ? '<span class="angel-host" id="ovAva"><img class="avatar" alt=""></span>' : ''}
+      <div style="min-width:0">
       <div class="nm">${TC.esc(PET.name)}</div>
       <div class="meta">${TC.esc(bits.join(' · ')) || '—'}</div>
+      ${passed ? `<div class="passed-line">${TC.esc(TC.passedText(card))}</div>` : ''}
       ${wtHTML ? `<div class="wt">${wtHTML}</div>` : ''}
       <div class="rng">ช่วง ${rangeText} · ${all.length} รายการ</div>
-    </div>
+      </div>
+    </div></div>
 
     ${cats.length ? `<div class="tl-filter">${cats.map((cc) =>
       `<span class="fchip ${FILTER.has(cc.key) ? 'on' : ''}" data-cat="${cc.key}"><i class="fdot" style="background:${cc.color}"></i>${TC.esc(cc.label)}</span>`).join('')}</div>` : ''}
@@ -282,6 +294,10 @@ function render() {
           </div>`).join('')}
       </div>`).join('')
     : '<div class="empty" style="padding:30px 0;text-align:center">ไม่มีบันทึกในช่วงนี้</div>'}`;
+
+  // 🌈 รูปโปรไฟล์ติดปีก (เฉพาะน้องที่กลับดาว)
+  const ova = document.getElementById('ovAva');
+  if (ova) { TC.fillImg(ova.querySelector('img'), photo); TC.setAngel(ova, true); }
 
   // โหลดรูป (ต้องขอ signed URL ทีละใบเพราะ bucket เป็น private) → คลิกเปิดใหญ่
   all.forEach((e) => {

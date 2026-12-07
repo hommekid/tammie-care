@@ -97,12 +97,12 @@ a { color: var(--sky); text-decoration: none; }
    → สั่ง width:100% อย่างเดียวเอาไม่อยู่ กล่องยื่นล้นการ์ดออกไปทางขวา
    ต้องปิด appearance + ปลด min-width ด้วย · และค่าในช่องถูกจัดกึ่งกลางโดยดีฟอลต์
    จึงต้องสั่งชิดซ้ายให้ตรงกับช่องอื่น ๆ ในฟอร์ม */
-input[type=date] {
+input[type=date], input[type=time] {
   -webkit-appearance: none; appearance: none;
   min-width: 0; max-width: 100%; text-align: left;
 }
-input[type=date]::-webkit-date-and-time-value { text-align: left; margin: 0; }
-input[type=date]::-webkit-calendar-picker-indicator { margin-left: auto; opacity: .55; }
+input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+input[type=date]::-webkit-calendar-picker-indicator, input[type=time]::-webkit-calendar-picker-indicator { margin-left: auto; opacity: .55; }
 
 /* ---------- กล่องข้อความ ---------- */
 .msg { border-radius: 10px; padding: 12px 14px; font-size: 13.5px; margin-bottom: 14px; }
@@ -353,7 +353,7 @@ details.lab-history > summary { cursor: pointer; font-size: 12.5px; color: var(-
 .edit-form { border: 1px solid var(--sky-soft); border-radius: 12px; background: var(--surface); padding: 16px; margin-top: 14px; box-shadow: var(--sh-card); }
 .edit-form h3 { font-family: var(--cute); font-size: 15px; color: var(--blue); margin-bottom: 12px; }
 .edit-form label { display: block; font-size: 12.5px; color: var(--text-dim); margin-bottom: 5px; }
-.edit-form input[type=text], .edit-form input[type=date], .edit-form select, .edit-form textarea {
+.edit-form input[type=text], .edit-form input[type=date], .edit-form input[type=time], .edit-form select, .edit-form textarea {
   width: 100%; padding: 10px 12px; font-size: 16px; font-family: 'Sarabun', sans-serif; color: var(--text);
   background: var(--surface); border: 1px solid var(--border); border-radius: 8px; outline: none;
 }
@@ -435,3 +435,45 @@ details.lab-history > summary { cursor: pointer; font-size: 12.5px; color: var(-
 
 footer { text-align: center; padding: 26px; color: var(--text-muted); font-size: 13px; font-family: var(--cute); }
 footer a { color: var(--sky); font-weight: 500; }
+
+/* =============================================================
+   🌈 กลับดาว — ปีกนางฟ้ารอบรูปโปรไฟล์ + พื้นหลังสะพานสายรุ้ง
+   ใช้คู่กับ TC.setAngel(wrapEl, on) / TC.ANGEL_PARTS ใน lib.js
+   ============================================================= */
+:root {
+  --rainbow-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 210'%3E%3Cg fill='none' stroke-width='11' opacity='.55'%3E%3Cpath stroke='%23f6a5a5' d='M20 200A180 180 0 0 1 380 200'/%3E%3Cpath stroke='%23f8c99a' d='M31 200A169 169 0 0 1 369 200'/%3E%3Cpath stroke='%23f3df8c' d='M42 200A158 158 0 0 1 358 200'/%3E%3Cpath stroke='%23b8e2b0' d='M53 200A147 147 0 0 1 347 200'/%3E%3Cpath stroke='%23a9d4f2' d='M64 200A136 136 0 0 1 336 200'/%3E%3Cpath stroke='%23b9b5ee' d='M75 200A125 125 0 0 1 325 200'/%3E%3Cpath stroke='%23d8b4ea' d='M86 200A114 114 0 0 1 314 200'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='34' cy='196' r='22'/%3E%3Ccircle cx='62' cy='202' r='17'/%3E%3Ccircle cx='10' cy='204' r='16'/%3E%3Ccircle cx='366' cy='196' r='22'/%3E%3Ccircle cx='338' cy='202' r='17'/%3E%3Ccircle cx='390' cy='204' r='16'/%3E%3C/g%3E%3Cg fill='%23f3c96b'%3E%3Ccircle cx='120' cy='40' r='2.2'/%3E%3Ccircle cx='300' cy='30' r='1.8'/%3E%3Ccircle cx='345' cy='80' r='2'/%3E%3Ccircle cx='55' cy='95' r='1.8'/%3E%3C/g%3E%3C/svg%3E");
+  --heaven-bg: linear-gradient(180deg, #eaf3ff 0%, #f8f2ff 55%, #fffaf3 100%);
+}
+
+/* wrapper รอบรูป — ปีกยื่นออกนอกกรอบซ้าย/ขวา */
+.angel { position: relative; display: inline-block; line-height: 0; }
+.angel > img, .angel > .emoji { position: relative; z-index: 1; }
+.angel .wing {
+  position: absolute; top: 4%; width: 64%; height: 64%; z-index: 0; pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(91,134,191,0.25));
+  animation: wing-flap 3.2s ease-in-out infinite;
+}
+.angel .wing.wl { right: 70%; transform-origin: 100% 50%; }
+.angel .wing.wr { left: 70%; transform-origin: 0% 50%; animation-name: wing-flap-r; }
+.angel .halo {
+  position: absolute; z-index: 2; left: 50%; top: -12%; width: 52%; height: 15%;
+  transform: translateX(-50%); border-radius: 50%; pointer-events: none;
+  border: 3px solid #f3c96b; box-shadow: 0 0 8px rgba(243,201,107,0.85), inset 0 0 4px rgba(243,201,107,0.6);
+  animation: halo-float 3.2s ease-in-out infinite;
+}
+@keyframes wing-flap   { 0%,100% { transform: rotate(0deg); }  50% { transform: rotate(-9deg); } }
+@keyframes wing-flap-r { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(9deg); } }
+@keyframes halo-float  { 0%,100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -3px); } }
+@media (prefers-reduced-motion: reduce) { .angel .wing, .angel .halo { animation: none; } }
+
+/* ข้อความวันกลับดาว */
+.passed-line { font-family: var(--cute); font-size: 13.5px; color: #8a6fbf; font-weight: 600; }
+
+/* พื้นหลังสะพานสายรุ้ง — แบบกล่องกว้าง (header / กล่องภาพรวม) */
+.rainbow-wide {
+  background: var(--rainbow-svg) no-repeat right 14px bottom -2px / auto 92%, var(--heaven-bg) !important;
+}
+/* มือถือ: header แคบ → ย่อสายรุ้งไว้มุมขวา ไม่ให้ทับชื่อ/อายุ */
+@media (max-width: 560px) {
+  .tc-header.rainbow-wide { background-size: auto 52%, auto !important; background-position: right 6px bottom -2px, 0 0 !important; }
+}

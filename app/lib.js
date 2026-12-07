@@ -424,6 +424,65 @@ const TC = (() => {
     return `${y} ปี ${m} เดือน`;
   }
 
+  // ---------- 🌈 กลับดาว ----------
+  /** 'YYYY-MM-DD' → Date เวลาท้องถิ่น (ไม่ใช้ new Date(iso) ที่ตีความเป็น UTC) */
+  function parseYMD(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''));
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+  }
+
+  /** อายุละเอียด "X ปี Y เดือน Z วัน" จากวันเกิดถึงวันที่กำหนด (หน่วยที่เป็น 0 ไม่โชว์) */
+  function ageTextYMD(birthDate, untilDate) {
+    const b = parseYMD(birthDate), t = parseYMD(untilDate);
+    if (!b || !t || t < b) return '';
+    let months = (t.getFullYear() - b.getFullYear()) * 12 + (t.getMonth() - b.getMonth());
+    if (t.getDate() < b.getDate()) months--;
+    // วันครบเดือนล่าสุด — เกิดวันที่ 31 แต่เดือนนั้นมี 30 วัน → ใช้วันสุดท้ายของเดือน
+    const am = b.getMonth() + months;
+    const last = new Date(b.getFullYear(), am + 1, 0).getDate();
+    const anchor = new Date(b.getFullYear(), am, Math.min(b.getDate(), last));
+    const days = Math.round((t - anchor) / 86400000);
+    const y = Math.floor(months / 12), mo = months % 12;
+    const parts = [];
+    if (y) parts.push(`${y} ปี`);
+    if (mo) parts.push(`${mo} เดือน`);
+    if (days) parts.push(`${days} วัน`);
+    return parts.join(' ') || '0 วัน';
+  }
+
+  /** กลับดาวแล้วหรือยัง — ต้องติ๊ก + มีวันที่ (ติ๊กออก = กลับเป็นปกติทุกอย่าง แต่ข้อมูลวันที่ยังเก็บไว้) */
+  function isPassed(card) { return !!(card && card.passedAway && card.passedDate); }
+
+  /** "🌈 กลับดาว 3 ธ.ค. 2569 · 14:20 น." */
+  function passedText(card) {
+    if (!isPassed(card)) return '';
+    return `🌈 กลับดาว ${thDate(card.passedDate)}${card.passedTime ? ' · ' + card.passedTime + ' น.' : ''}`;
+  }
+
+  /** อายุที่ใช้โชว์ทุกหน้า: กลับดาวแล้ว = นับถึงวันกลับดาว (ปี เดือน วัน) · ยังอยู่ = ปี เดือน ถึงวันนี้ */
+  function petAgeText(card, prof) {
+    const birth = (card && card.birthDate) || (prof && prof.birthDate);
+    if (!birth) return '';
+    return isPassed(card) ? ageTextYMD(birth, card.passedDate) : ageText(birth);
+  }
+
+  // ปีกนางฟ้า (SVG วาดเอง — ไม่พึ่งอีโมจิ 🪽 ที่มือถือรุ่นเก่าไม่มี) + วงแหวนบนหัว
+  // ปีกขวา = กลับด้านภายใน SVG (ถ้าใช้ CSS scaleX(-1) ปีกจะพลิกไปซ่อนหลังรูป)
+  const WING_SVG = (side) => `<svg class="wing ${side} angel-part" viewBox="0 0 64 64" aria-hidden="true"><g${side === 'wr' ? ' transform="matrix(-1 0 0 1 64 0)"' : ''}>
+    <path d="M62 30C50 10 26 4 4 10c10 4 14 7 16 11C10 22 5 27 3 33c10-2 16 0 20 3-8 4-11 10-11 16 16-3 34-10 50-16z"
+      fill="#fff" stroke="#b9d3ee" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M58 31C46 22 32 19 20 21M58 33c-13-2-25 0-35 3" fill="none" stroke="#d3e3f5" stroke-width="1.6" stroke-linecap="round"/>
+  </g></svg>`;
+  const ANGEL_PARTS = `<i class="halo angel-part"></i>${WING_SVG('wl')}${WING_SVG('wr')}`;
+
+  /** ใส่/ถอดปีก+วงแหวน ให้ wrapper ของรูป (เรียกซ้ำได้ ไม่ซ้อน) */
+  function setAngel(wrapEl, on) {
+    if (!wrapEl) return;
+    wrapEl.querySelectorAll('.angel-part').forEach((n) => n.remove());
+    wrapEl.classList.toggle('angel', !!on);
+    if (on) wrapEl.insertAdjacentHTML('beforeend', ANGEL_PARTS);
+  }
+
   function thDate(iso) {
     if (!iso) return '';
     const d = new Date(iso);
@@ -503,6 +562,6 @@ const TC = (() => {
            setPetPath, uploadPhoto, resizeImage,
            familyOverview, addMember, addVet, setMemberPermission, removeMember, removeVet,
            createPet, setPetProfile, setPetArchived, deletePet, myFamilies, renameFamily, setFamilyPhoto, resizeToDataUrl, cropSquare, myProfile, updateMyName,
-           calcAge, ageText, thDate, thDateShort, nextAppt, authErrorTH, esc, TH_MONTHS,
+           calcAge, ageText, ageTextYMD, isPassed, passedText, petAgeText, ANGEL_PARTS, setAngel, thDate, thDateShort, nextAppt, authErrorTH, esc, TH_MONTHS,
            confirm: TCModal.confirm, prompt: TCModal.prompt };
 })();

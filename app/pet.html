@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="favicon-180.png">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#fdf4eb">
-<link rel="stylesheet" href="theme.css?v=43">
+<link rel="stylesheet" href="theme.css?v=44">
 <style>
   .panel { display: none; }
   .panel.active { display: block; }
@@ -32,6 +32,17 @@
   .tc-header > div:first-of-type { min-width: 0; }   /* ให้บล็อกชื่อใช้พื้นที่ได้เต็ม กันคำตัดบรรทัดถี่ */
   .name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }   /* ปุ่มอยู่บรรทัดเดียวกับชื่อ */
   .name-row h1 { margin: 0; }
+  .avatar-wrap { flex-shrink: 0; line-height: 0; }
+  .tc-header .angel { margin: 0 14px; }           /* เว้นที่ให้ปีกยื่นออกข้าง */
+  .tc-header .passed-line { margin-top: 2px; }
+  /* section กลับดาวในฟอร์มแก้โปรไฟล์ */
+  .passed-box { border: 1px dashed #d8c6f0; border-radius: 14px; padding: 12px 14px; margin: 14px 0; background: #faf6ff; }
+  .passed-box .chk { display: flex; align-items: center; gap: 8px; font-family: var(--cute); font-weight: 600; color: #8a6fbf; cursor: pointer; }
+  .passed-box .chk input { width: 18px; height: 18px; accent-color: #a98bd8; }
+  .passed-box .hint { font-size: 12px; color: var(--text-dim); margin-top: 4px; line-height: 1.5; }
+  .passed-fields { display: none; margin-top: 10px; }
+  .passed-fields.show { display: flex; gap: 10px; flex-wrap: wrap; }
+  .passed-fields .fld { flex: 1 1 160px; margin: 0; }
   /* มือถือ: ปุ่มในหัวเหลือไอคอน (ซ่อนข้อความ) กันหัวแน่น + ชื่อเล็กลงนิด */
   @media (max-width: 560px) {
     .tc-header .lbl { display: none; }
@@ -44,13 +55,14 @@
 
 <header class="tc-header">
   <a class="back" href="index.html">←</a>
-  <img class="avatar" id="avatar" alt="" style="display:none">
+  <span class="avatar-wrap" id="avatarWrap"><img class="avatar" id="avatar" alt="" style="display:none"></span>
   <div style="flex:1;min-width:0">
     <div class="name-row" id="nameRow">
       <h1 id="petName">กำลังโหลด...</h1>
       <a class="btn-ghost" id="timelineLink" href="#" style="text-decoration:none" title="รายงานสุขภาพตามช่วงเวลา (พิมพ์ PDF ไปหาหมอได้)">📄<span class="lbl"> รายงาน</span></a>
     </div>
     <div class="sub" id="petSub"></div>
+    <div class="passed-line" id="petPassed" style="display:none"></div>
     <div class="sub" id="petWeight" style="display:none;margin-top:2px"></div>
   </div>
   <span id="rolePill"></span>
@@ -68,7 +80,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
 <script src="config.js"></script>
-<script src="lib.js?v=43"></script>
+<script src="lib.js?v=44"></script>
 <script>
 // แท็บตามลำดับเดิมของ V1 — Phase นี้ทำ "สรุป" ก่อน ที่เหลือทยอยพอร์ต
 const TABS = [
@@ -124,9 +136,16 @@ function renderHeader() {
   const bits = [];
   if (card.nickname || prof.nickname) bits.push(card.nickname || prof.nickname);
   if (card.breed || prof.breed) bits.push(card.breed || prof.breed);
-  const age = TC.ageText(card.birthDate || prof.birthDate);
+  const age = TC.petAgeText(card, prof);   // กลับดาวแล้ว = นับถึงวันกลับดาว (ปี เดือน วัน)
   if (age) bits.push(`อายุ ${age}`);
   document.getElementById('petSub').textContent = bits.join(' · ');
+
+  // 🌈 กลับดาว — header พื้นสะพานสายรุ้ง + บรรทัดวันที่ (ติ๊กออก = กลับเป็นปกติ)
+  const passed = TC.isPassed(card);
+  document.querySelector('.tc-header').classList.toggle('rainbow-wide', passed);
+  const pEl = document.getElementById('petPassed');
+  pEl.style.display = passed ? '' : 'none';
+  pEl.textContent = TC.passedText(card);
 
   // น้ำหนักล่าสุด — โชว์เป็นข้อความเฉยๆ (เมื่อมีข้อมูล + ไม่ได้ซ่อน section น้ำหนัก) · จัดการที่กราฟในสรุป
   const hidden = (d.display && d.display.hidden) || [];
@@ -146,6 +165,7 @@ function renderHeader() {
     img.style.display = '';
     TC.fillImg(img, photo);
   }
+  TC.setAngel(document.getElementById('avatarWrap'), passed && !!photo);   // ปีกนางฟ้าที่รูปโปรไฟล์
 
   // ปุ่มแก้โปรไฟล์ (เฉพาะ admin) — ใส่ครั้งเดียว
   if (ROLE.isAdmin && !document.getElementById('editProfileBtn')) {
@@ -177,6 +197,17 @@ function openProfileEdit() {
       <div class="fld"><label>อีโมจิ (ใช้ตอนไม่มีรูป)</label><input type="text" id="pfEmoji" value="${TC.esc(val('emoji') || '🐾')}" maxlength="4"></div>
       <div class="fld"><label>พันธุ์</label><input type="text" id="pfBreed" value="${TC.esc(val('breed'))}"></div>
       <div class="fld"><label>วันเกิด</label><input type="date" id="pfBirth" value="${TC.esc(val('birthDate'))}"></div>
+      <div class="passed-box">
+        <label class="chk"><input type="checkbox" id="pfPassed" ${card.passedAway ? 'checked' : ''}> 🌈 กลับดาว</label>
+        <div class="hint">ติ๊กเมื่อน้องจากไปแล้ว — ติ๊กออกได้ทุกเมื่อ ทุกอย่างจะกลับมาแสดงเหมือนเดิม (วันที่ที่กรอกไว้ยังเก็บอยู่)</div>
+        <div class="passed-fields" id="pfPassedFields">
+          <div class="fld"><label>วันที่กลับดาว <span class="req">*</span></label>
+            <input type="date" id="pfPassedDate" value="${TC.esc(card.passedDate || '')}"></div>
+          <div class="fld"><label>เวลา (ไม่บังคับ)</label>
+            <input type="time" id="pfPassedTime" value="${TC.esc(card.passedTime || '')}"></div>
+        </div>
+      </div>
+      <div id="pfStatusBox">
       <div class="fld"><label>สถานะ</label>
         <select id="pfStatus">
           <option value="ok" ${(card.status||'ok')==='ok'?'selected':''}>✓ ปกติ</option>
@@ -185,6 +216,7 @@ function openProfileEdit() {
         </select></div>
       <div class="fld"><label>ข้อความสถานะ (โชว์ใต้การ์ดหน้าแรก)</label>
         <input type="text" id="pfStatusNote" value="${TC.esc(card.statusNote || '')}"></div>
+      </div>
       <div class="fld"><label>รูปโปรไฟล์</label>
         <div class="thumb-row" id="pfPhotoRow"></div>
         <input type="file" id="pfPhoto" accept="image/*" style="margin-top:6px"></div>
@@ -209,6 +241,15 @@ function openProfileEdit() {
   };
   drawPhoto();
 
+  // ติ๊กกลับดาว → โชว์ช่องวันที่/เวลา + ซ่อนสถานะ (ค่าสถานะเดิมยังเก็บไว้ ติ๊กออกแล้วกลับมาเหมือนเดิม)
+  const chk = document.getElementById('pfPassed');
+  const syncPassed = () => {
+    document.getElementById('pfPassedFields').classList.toggle('show', chk.checked);
+    document.getElementById('pfStatusBox').style.display = chk.checked ? 'none' : '';
+  };
+  chk.onchange = syncPassed;
+  syncPassed();
+
   document.getElementById('pfPhoto').onchange = async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
@@ -230,6 +271,18 @@ async function saveProfile() {
   const name = document.getElementById('pfName').value.trim();
   if (!name) { alert('กรุณากรอกชื่อน้อง'); return; }
 
+  // ตรวจช่องกลับดาว (เฉพาะตอนติ๊ก)
+  const passedAway = document.getElementById('pfPassed').checked;
+  const passedDate = document.getElementById('pfPassedDate').value;
+  const passedTime = document.getElementById('pfPassedTime').value;
+  if (passedAway) {
+    const birth = document.getElementById('pfBirth').value;
+    const todayISO = new Date().toLocaleDateString('sv-SE');   // YYYY-MM-DD ตามเวลาเครื่อง
+    if (!passedDate) { alert('กรุณาใส่วันที่กลับดาว'); return; }
+    if (passedDate > todayISO) { alert('วันที่กลับดาวต้องไม่เกินวันนี้'); return; }
+    if (birth && passedDate < birth) { alert('วันที่กลับดาวต้องไม่ก่อนวันเกิด'); return; }
+  }
+
   btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
   try {
     const card = { ...((PET.data || {}).card || {}) };
@@ -240,6 +293,10 @@ async function saveProfile() {
     card.birthDate = document.getElementById('pfBirth').value;
     card.status = document.getElementById('pfStatus').value;
     card.statusNote = document.getElementById('pfStatusNote').value.trim();
+    // ติ๊กออกก็ยังเก็บวันที่/เวลาไว้ เผื่อติ๊กกลับ
+    card.passedAway = passedAway;
+    card.passedDate = passedDate;
+    card.passedTime = passedTime;
 
     if (PROFILE_PHOTO) {
       msg.textContent = 'กำลังอัปรูป...';
@@ -1099,8 +1156,9 @@ function renderMeds(root) {
   const prof = d.profile || {}, card = d.card || {};
   const bits = [];
   if (card.breed || prof.breed) bits.push(card.breed || prof.breed);
-  const age = TC.ageText(card.birthDate || prof.birthDate);
+  const age = TC.petAgeText(card, prof);
   if (age) bits.push(`อายุ ${age}`);
+  if (TC.isPassed(card)) bits.push(TC.passedText(card));
   const today = TC.thDate(new Date().toISOString().slice(0, 10));
 
   root.innerHTML = `
