@@ -59,14 +59,14 @@
   .memorial .m-stat { background: rgba(255,255,255,0.8); border: 1px solid #e2d6f3; border-radius: 14px; padding: 8px 14px; min-width: 120px; }
   .memorial .m-stat b { display: block; font-family: var(--cute); font-size: 17px; color: #8a6fbf; }
   .memorial .m-stat span { font-size: 12px; color: var(--text-dim); }
-  /* กล่องเตือน (ค่าอันตราย/ติดตาม/ไฟเตือน) ยุบไว้ — กดเปิดดูได้ */
+  /* กลับดาว: เนื้อหาสรุปทั้งหน้าย่อไว้ในกล่องเดียว — กดเปิดดูได้ครบ */
   details.mem-fold { border: 1px dashed var(--border); border-radius: 14px; background: var(--surface); }
   details.mem-fold > summary { cursor: pointer; padding: 12px 16px; font-size: 14px; color: var(--text-dim); list-style: none; }
   details.mem-fold > summary::-webkit-details-marker { display: none; }
   details.mem-fold > summary::before { content: '▸ '; }
   details.mem-fold[open] > summary::before { content: '▾ '; }
   details.mem-fold[open] > summary { border-bottom: 1px dashed var(--border); }
-  details.mem-fold > .fold-body { padding: 10px; }
+  details.mem-fold > .fold-body { padding: 12px; }
   /* มือถือ: ปุ่มในหัวเหลือไอคอน (ซ่อนข้อความ) กันหัวแน่น + ชื่อเล็กลงนิด */
   @media (max-width: 560px) {
     .tc-header .lbl { display: none; }
@@ -2317,9 +2317,29 @@ function summaryOrder(d) {
   return [...new Set([...known, ...rest])];
 }
 
+let SUMMARY_FOLD_OPEN = false;   // จำว่ากางกล่อง "ข้อมูลสุขภาพทั้งหมด" ไว้ (กด ✏️ จัดการ แล้ววาดใหม่จะไม่เด้งกลับไปย่อ)
+
 function renderSummary(root) {
   const d = PET.data || {};
   const hidden = (d.display && d.display.hidden) || [];
+
+  // 🌈 กลับดาว: การ์ดรำลึกบนสุด + ย่อเนื้อหาสรุปทั้งหน้าไว้ในกล่องเดียว (กดเปิด = โชว์ครบทุก section)
+  const passed = TC.isPassed(d.card);
+  if (passed) {
+    root.appendChild(memorialCard(d));
+    const fold = document.createElement('details');
+    fold.className = 'mem-fold';
+    fold.style.marginTop = '18px';
+    fold.open = SUMMARY_FOLD_OPEN;
+    fold.innerHTML = '<summary>📊 ข้อมูลสุขภาพทั้งหมด <span style="font-size:12px">· ย่อไว้ กดเพื่อดู</span></summary><div class="fold-body"></div>';
+    fold.addEventListener('toggle', () => {
+      SUMMARY_FOLD_OPEN = fold.open;
+      // กราฟ Chart.js ที่วาดตอนกล่องยังปิดอาจกว้าง 0 → สั่งปรับขนาดใหม่ตอนเปิด
+      if (fold.open && window.Chart) Object.values(Chart.instances || {}).forEach((c) => c.resize());
+    });
+    root.appendChild(fold);
+    root = fold.querySelector('.fold-body');
+  }
 
   const bar = document.createElement('div');
   bar.className = 'edit-bar';
@@ -2337,25 +2357,11 @@ function renderSummary(root) {
   wrap.className = 'stack';
 
   const sections = getSections(d);
-  // 🌈 กลับดาว: การ์ดรำลึกบนสุด + ยุบกล่องเชิงเตือน (ไม่มีอะไรต้องทำต่อแล้ว แต่ข้อมูลยังเปิดดูได้ครบ)
-  const passed = TC.isPassed(d.card);
-  if (passed) wrap.appendChild(memorialCard(d));
-  const isAlertish = (key) => key === 'danger' || key === 'watch' || (sections[key] && sections[key].type === 'alert');
-
   summaryOrder(d).forEach((key) => {
     if (hidden.includes(key) || !sections[key]) return;
     const el = sections[key].build(d);
     // ดูอย่างเดียว: ซ่อนกล่องที่ว่างเปล่า · แก้ได้: โชว์เพื่อกดเพิ่ม (ยกเว้น section ที่โปรไฟล์ไม่มีเลย)
-    if (!el) return;
-    if (passed && isAlertish(key)) {
-      const fold = document.createElement('details');
-      fold.className = 'mem-fold';
-      fold.innerHTML = `<summary>${sections[key].label} <span style="font-size:12px">· ย่อไว้ กดเพื่อดู</span></summary><div class="fold-body"></div>`;
-      fold.querySelector('.fold-body').appendChild(el);
-      wrap.appendChild(fold);
-    } else {
-      wrap.appendChild(el);
-    }
+    if (el) wrap.appendChild(el);
   });
 
   if (!wrap.children.length) wrap.innerHTML = '<div class="empty">ยังไม่มีข้อมูลสรุปสำหรับน้องตัวนี้</div>';
